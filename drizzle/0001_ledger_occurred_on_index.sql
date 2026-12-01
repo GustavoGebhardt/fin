@@ -1,0 +1,1 @@
+CREATE INDEX `ledger_entries_occurred_on_idx` ON `ledger_entries` (`occurred_on`);

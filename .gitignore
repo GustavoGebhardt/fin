@@ -1,0 +1,29 @@
+# dependencies
+/node_modules
+
+# build output
+/.next/
+/out/
+/build
+/coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# local database
+/data
+
+# environment (commit only the example)
+.env*
+!.env.example
+
+# logs
+npm-debug.log*
+
+# OS / editors / local tooling
+.DS_Store
+*.pem
+.idea/
+.vscode/
+.claude/
+.serena/
+.impeccable/

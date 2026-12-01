@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-heading: var(--font-display);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-positive: var(--positive);
+  --color-commitment: var(--commitment);
+  --color-commitment-soft: var(--commitment-soft);
+  --color-lime: var(--lime);
+  --color-lime-ink: var(--lime-ink);
+}
+
+/*
+ * Tokens — "Neutro de produto" (redesign 2026-12, ver PRODUCT.md / DESIGN.md).
+ * Uma escala neutra só, de #FAFAFA a #111111. Um acento — o lima — significa
+ * DINHEIRO LIVRE (e a ação que mexe nele: lançar). Nada mais é colorido;
+ * vermelho só para erro e para livre negativo.
+ */
+:root {
+  --radius: 0.5rem;
+  --background: #fafafa;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #111111;
+  --primary-foreground: #fafafa;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #111111;
+  --muted: #f2f2f2;
+  --muted-foreground: #6b6b6b;
+  --accent: #efefef;
+  --accent-foreground: #111111;
+  --destructive: #c8372d;
+  --positive: #4f6b12;
+  --commitment: #555555;
+  --commitment-soft: #f0f0f0;
+  --lime: #a6c23f;
+  --lime-ink: #4f6b12;
+  --border: #e6e6e6;
+  --input: #dadada;
+  --ring: #111111;
+  --chart-1: #111111;
+  --chart-2: #a6c23f;
+  --chart-3: #8a8a8a;
+  --chart-4: #c8372d;
+  --chart-5: #cfcfcf;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #111111;
+  --sidebar-primary: #111111;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #efefef;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #e6e6e6;
+  --sidebar-ring: #111111;
+
+  --font-sans: var(--font-host);
+  --font-mono: var(--font-fragment);
+  --font-display: var(--font-host);
+}
+
+.dark {
+  --background: #0d0d0d;
+  --foreground: #ededed;
+  --card: #141414;
+  --card-foreground: #ededed;
+  --popover: #171717;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #0d0d0d;
+  --secondary: #1c1c1c;
+  --secondary-foreground: #ededed;
+  --muted: #1c1c1c;
+  --muted-foreground: #8f8f8f;
+  --accent: #202020;
+  --accent-foreground: #ededed;
+  --destructive: #ef6a5b;
+  --positive: #b8d44a;
+  --commitment: #a3a3a3;
+  --commitment-soft: #1c1c1c;
+  --lime: #b8d44a;
+  --lime-ink: #b8d44a;
+  --border: #262626;
+  --input: #2e2e2e;
+  --ring: #ededed;
+  --chart-1: #ededed;
+  --chart-2: #b8d44a;
+  --chart-3: #737373;
+  --chart-4: #ef6a5b;
+  --chart-5: #3a3a3a;
+  --sidebar: #0d0d0d;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: #ededed;
+  --sidebar-primary-foreground: #0d0d0d;
+  --sidebar-accent: #202020;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: #262626;
+  --sidebar-ring: #ededed;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+html {
+  overscroll-behavior: none;
+  /* Superfícies do navegador também levam a paleta. */
+  scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+  scrollbar-width: thin;
+  caret-color: var(--primary);
+}
+
+::selection {
+  background: color-mix(in oklab, var(--lime) 45%, transparent);
+  color: var(--foreground);
+}
+
+.disable-transitions * {
+  transition: none !important;
+}
+
+
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: -0.025em;
+    font-weight: 600;
+  }
+  body {
+    font-feature-settings: "ss01", "cv11";
+  }
+}
+
+@layer utilities {
+  /* Valores monetários: algarismos tabulares, alinham em coluna. */
+  .money {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .money-display {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.045em;
+    font-weight: 500;
+  }
+  /* Superfície de dados: branca, linha de 1px, canto discreto. Sem sombra. */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+  }
+  /* Rótulo de seção/coluna. */
+  .label {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+    font-weight: 500;
+  }
+  /* O anel lima: a marca do dinheiro livre (botão Lançar, legenda do livre). */
+  .ring-livre {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 9999px;
+    border: 2px solid var(--lime);
+    flex-shrink: 0;
+  }
+  /* Espaço para a barra inferior (mobile) + área segura do iPhone. */
+  .pb-tabbar {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
