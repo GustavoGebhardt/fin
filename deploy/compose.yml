@@ -1,0 +1,55 @@
+# Production stack TEMPLATE. Changes to the recipe (limits, health check…) go
+# through a normal pull request on main.
+#
+# The Release workflow copies this file to deploy/compose.yml on the orphan
+# "production" branch, replacing ghcr.io/gustavogebhardt/fin@sha256:81400f134a412bded64c3e027a20896069ecd6139d6f93609d42f6753686818b with the approved image digest. That
+# commit is the deploy; Doco-CD on the server watches only that branch.
+# Secrets live on the server in the env file, never in Git.
+name: fin
+
+x-image: &image ghcr.io/gustavogebhardt/fin@sha256:81400f134a412bded64c3e027a20896069ecd6139d6f93609d42f6753686818b
+
+x-hardened: &hardened
+  image: *image
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - /home/ubuntu/apps/fin/data:/data
+
+services:
+  # Runs to completion before every (re)start of the app: consistent copy of
+  # the database into /data/backups, keeping the 7 most recent.
+  backup:
+    <<: *hardened
+    command: ["node", "scripts/backup.mjs"]
+    restart: "no"
+    network_mode: none
+    mem_limit: 256m
+    tmpfs:
+      - /tmp
+
+  fin:
+    <<: *hardened
+    container_name: fin
+    restart: unless-stopped
+    depends_on:
+      backup:
+        condition: service_completed_successfully
+    env_file: /home/ubuntu/apps/fin/.env
+    networks: [proxy]
+    mem_limit: 512m
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+networks:
+  proxy:
+    external: true
