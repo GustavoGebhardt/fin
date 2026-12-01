@@ -2,12 +2,12 @@
 # through a normal pull request on main.
 #
 # The Release workflow copies this file to deploy/compose.yml on the orphan
-# "production" branch, replacing ghcr.io/gustavogebhardt/fin@sha256:81400f134a412bded64c3e027a20896069ecd6139d6f93609d42f6753686818b with the approved image digest. That
+# "production" branch, replacing ghcr.io/gustavogebhardt/fin@sha256:28b0e666eae7385c2c6b5f200fdfbecbdf06dbe64f2ddaaf5b04ed24891086da with the approved image digest. That
 # commit is the deploy; Doco-CD on the server watches only that branch.
 # Secrets live on the server in the env file, never in Git.
 name: fin
 
-x-image: &image ghcr.io/gustavogebhardt/fin@sha256:81400f134a412bded64c3e027a20896069ecd6139d6f93609d42f6753686818b
+x-image: &image ghcr.io/gustavogebhardt/fin@sha256:28b0e666eae7385c2c6b5f200fdfbecbdf06dbe64f2ddaaf5b04ed24891086da
 
 x-hardened: &hardened
   image: *image
@@ -25,6 +25,11 @@ services:
     <<: *hardened
     command: ["node", "scripts/backup.mjs"]
     restart: "no"
+    # The image's HEALTHCHECK probes the web server, which this one-shot job
+    # never starts; left on, it would mark the job unhealthy and Doco-CD would
+    # restart it, taking extra backups that rotate out the pre-deploy one.
+    healthcheck:
+      disable: true
     network_mode: none
     mem_limit: 256m
     tmpfs:
