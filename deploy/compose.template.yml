@@ -25,6 +25,11 @@ services:
     <<: *hardened
     command: ["node", "scripts/backup.mjs"]
     restart: "no"
+    # The image's HEALTHCHECK probes the web server, which this one-shot job
+    # never starts; left on, it would mark the job unhealthy and Doco-CD would
+    # restart it, taking extra backups that rotate out the pre-deploy one.
+    healthcheck:
+      disable: true
     network_mode: none
     mem_limit: 256m
     tmpfs:
