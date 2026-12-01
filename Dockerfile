@@ -15,7 +15,7 @@ COPY . .
 # Placeholder only so Better Auth can load while pages are analyzed; never used at runtime.
 RUN BETTER_AUTH_SECRET=build-time-placeholder-not-used-at-runtime npm run build
 
-# Runtime: only the standalone bundle, static assets and migrations.
+# Runtime: only the standalone bundle, static assets, migrations and the backup script.
 FROM node:${NODE_VERSION}-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
@@ -26,6 +26,7 @@ ENV NODE_ENV=production \
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/drizzle ./drizzle
+COPY --from=builder /app/scripts/backup.mjs ./scripts/backup.mjs
 RUN mkdir -p /data .next/cache && chown node:node /data .next/cache
 USER node
 VOLUME /data

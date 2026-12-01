@@ -37,6 +37,13 @@ export const auth = betterAuth({
       "/mcp/register": { window: 3600, max: 20 },
     },
   },
+  // Client IP for rate limiting. nginx overwrites X-Forwarded-For with the real
+  // client; for direct calls (other containers, no proxy) Next.js fills it with
+  // the connection's address. X-Real-IP is ignored: it adds nothing and is just
+  // as easy to forge from inside the Docker network.
+  advanced: {
+    ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
+  },
   plugins: [
     admin({ defaultRole: "user" }),
     mcp({

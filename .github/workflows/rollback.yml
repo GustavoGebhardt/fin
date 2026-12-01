@@ -1,0 +1,85 @@
+name: Rollback
+
+# Reverts the latest commit of the "production" branch, after the owner's
+# approval in the "production" environment (run it from main: the environment
+# only accepts main). Doco-CD then applies the previous image.
+#
+# This ONLY rolls back the image. Migrations run on start and only move
+# forward, so first stop the app and restore the database backup on the server
+# (README → Rollback). Data written after the reverted deploy is lost.
+on:
+  workflow_dispatch:
+    inputs:
+      head:
+        description: Short SHA of the current production commit (safety check)
+        required: true
+      database_restored:
+        description: I stopped the app and restored the database backup on the server (or this release has no migrations)
+        type: boolean
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  revert:
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read # the push uses DEPLOY_KEY
+    steps:
+      - name: Require the database step
+        if: ${{ !inputs.database_restored }}
+        run: |
+          echo "::error::First stop the app (docker stop financas) and restore the database backup on the server (README → Rollback), then run again with database_restored checked."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: production
+          fetch-depth: 2
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+      - name: Revert the latest deploy
+        env:
+          EXPECTED: ${{ inputs.head }}
+        run: |
+          head=$(git rev-parse HEAD)
+          case "$head" in "$EXPECTED"*) ;; *)
+            echo "::error::production is at ${head::7}, not $EXPECTED. Nothing changed."; exit 1;;
+          esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git revert --no-edit HEAD
+          git push origin HEAD:production
+          echo "REVERTED=${head::7}" >> "$GITHUB_ENV"
+          echo "IMAGE=$(sed -n 's/^x-image: &image //p' deploy/compose.yml)" >> "$GITHUB_ENV"
+      - name: Summary
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'MD'
+          ## Image rolled back. The database is NOT restored by this workflow.
+
+          Reverted production commit **${{ env.REVERTED }}**. Within about 5 minutes Doco-CD starts:
+
+          `${{ env.IMAGE }}`
+
+          The `backup` service runs first and saves the current database; that is expected.
+
+          This run was confirmed with "app stopped and database restored". If the reverted release changed
+          the schema, that restore had to happen in this order, before this workflow:
+
+          1. Stop the app: `docker stop financas`
+          2. Restore the backup taken when the reverted deploy started (the newest file):
+
+          ```bash
+          cd /home/ubuntu/apps/financas/data
+          ls -1 backups/
+          sudo install -o 1000 -g 1000 -m 600 backups/<timestamp>.db financeiro.db
+          sudo rm -f financeiro.db-wal financeiro.db-shm
+          ```
+
+          3. Run this workflow from main.
+
+          Data written after the reverted deploy started is lost by the restore.
+          MD

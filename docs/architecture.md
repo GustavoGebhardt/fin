@@ -52,15 +52,21 @@ invites. The "visão" (view) only filters the numbers by account holder; it is n
 - Public sign-up is disabled. The first admin comes from the environment (or `npm run user:create`).
   Everyone else uses a single-use invite link; only the SHA-256 of the invite token is stored.
 - Passwords need at least 12 characters. Changing a password ends the user's other sessions.
-- Rate limits per IP: 5 sign-in attempts per minute, 20 OAuth client registrations per hour and
-  60 requests per minute for the other auth endpoints (in memory, single instance).
+- Rate limits per client IP, taken from `X-Forwarded-For`. The reverse proxy overwrites it; for
+  direct calls Next.js fills it with the connection's address:
+  - 5 sign-in attempts per minute;
+  - 20 OAuth client registrations per hour;
+  - 60 requests per minute for the other auth endpoints.
+
+  The counters are kept in memory, for a single instance.
 
 ## Security headers
 
 - `src/proxy.ts` sets a Content Security Policy with a fresh nonce per request
   (`script-src 'nonce-…' 'strict-dynamic'`). Next.js applies the nonce to its own scripts, and the
   theme script receives it from the root layout.
-- HSTS and `upgrade-insecure-requests` are sent when `BETTER_AUTH_URL` uses HTTPS.
+- HSTS and `upgrade-insecure-requests` are sent only when the reverse proxy reports
+  `X-Forwarded-Proto: https`, so plain HTTP calls inside the private network keep working.
 - `next.config.ts` adds `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`,
   `Cross-Origin-Opener-Policy` and `Permissions-Policy`, and disables `X-Powered-By`.
 
@@ -80,5 +86,6 @@ transactions read from e-mail. Every item waits in the confirmation queue until 
 - `npm test`: unit tests for the pure domain and the parsers.
 - `npm run test:integration`: use cases against a temporary SQLite database (ledger, business
   rules, invites, multi-user views).
-- CI runs lint, type checking, both test suites, `npm audit` for production dependencies and a Docker
-  build.
+- CI runs lint, type checking, both test suites and the production dependency audit
+  (`scripts/audit.mjs`) on every pull request and before every release. See
+  [deployment](deployment.md) for the release pipeline.

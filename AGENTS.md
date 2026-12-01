@@ -10,5 +10,6 @@
   `src/server` and is shared by the UI and the MCP server.
 - Every Server Action starts with `verifySession()` or `verifyAdmin()` and validates input with Zod.
 - Money is `bigint` cents. Never use floats for amounts.
+- Deploy state lives on the orphan `production` branch and is written only by the Release workflow. Change the stack through `deploy/compose.template.yml` on `main`.
 - After changing `src/db/schema.ts`, run `npm run db:generate` and commit the migration in `drizzle/`.
 - Before finishing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:integration`.

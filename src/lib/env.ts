@@ -8,11 +8,6 @@ export function appUrl(): string {
   return (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
-/** True when the app is served over HTTPS (enables HSTS and upgrade-insecure-requests). */
-export function servedOverHttps(): boolean {
-  return appUrl().startsWith("https://");
-}
-
 /** Refuses to start a production server with missing or weak configuration. */
 export function assertProductionEnv(): void {
   if (process.env.NODE_ENV !== "production") return;

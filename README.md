@@ -67,9 +67,64 @@ The server refuses to start in production with a missing or weak configuration.
 | `npm run user:create -- <email> [name]` | Create an admin or reset a user's password |
 | `npm run db:demo` / `db:reset -- --sim` | Load sample data / delete all transactions (development only) |
 
+## Deployment
+
+Production follows the standard for self-built apps on the VPS: one arm64 image, pull-based GitOps,
+and deploy state kept apart from code.
+
+| Piece | Standard |
+|---|---|
+| Image | `linux/arm64` (Oracle Ampere), private GHCR, tagged `sha-<commit>`, with a provenance attestation. |
+| Recipe | `deploy/compose.template.yml` and `deploy/doco-cd.yml` on `main`. They change through normal pull requests. |
+| Deploy state | Orphan branch `production` containing only `.doco-cd.yml` and `deploy/compose.yml`, pinned to an image digest. It never receives merges. |
+| Promotion | After the owner approves the `production` environment, the Release workflow renders the template with the approved digest and commits `deploy: <short sha>` to `production`. That commit is the deploy. |
+| Server | Doco-CD polls only `production` and runs the stack: `backup` first, then `financas`, both non-root, read-only, with `cap_drop: ALL` and `no-new-privileges`. No published ports; nginx on the `proxy` network in front. |
+| Secrets | Only on the server, in `/home/ubuntu/apps/financas/.env` (chmod 600). See `.env.example`. |
+| Repository | Actions pinned to commit SHAs and updated weekly by Dependabot, minimal permissions per job, `main` protected (pull request + `verify`), `production` writable only by the workflow's deploy key, 2FA for the owner. |
+| Tokens | GHCR: classic token with only `read:packages` and an expiry. Doco-CD: read-only repository token. Both are created directly on the server. |
+
+Server layout, GitHub settings and backup details: [docs/deployment.md](docs/deployment.md).
+
+### Rollback
+
+> **The Rollback workflow only rolls back the image.** Migrations run when the app starts and only
+> move forward, so the database is restored by hand on the server, with the app stopped, **before**
+> the revert. The workflow refuses to run until you confirm this.
+>
+> **Data loss:** restoring the backup discards everything written after the reverted deploy
+> started (entries, imports, users). Note what must be re-entered before you start.
+
+1. **Stop the app** on the server, so nothing is written during the swap:
+
+   ```bash
+   docker stop financas
+   ```
+
+2. **Restore the database** from the backup taken just before the bad deploy. That deploy's
+   `backup` service wrote it right before the new version started, so it is the newest file in the
+   folder:
+
+   ```bash
+   cd /home/ubuntu/apps/financas/data
+   ls -1 backups/
+   sudo install -o 1000 -g 1000 -m 600 backups/<timestamp>.db financeiro.db
+   sudo rm -f financeiro.db-wal financeiro.db-shm
+   ```
+
+3. **Revert the image**: in GitHub, run **Actions → Rollback** from `main` with:
+   - the short SHA of the current `production` commit;
+   - the "app stopped and database restored" box checked.
+
+   Then approve it in the `production` environment. The workflow reverts the latest `production`
+   commit, and within about 5 minutes Doco-CD starts the previous version. The `backup` service runs
+   first and saves the restored database; that is expected.
+
+If the reverted release changed no migrations, skip steps 1 and 2: the previous image runs on the
+current database and nothing is lost. Still check the box when running the workflow.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md): layers, data access, database, security
 - [Domain](docs/domain.md): accounting model, rules and invariants
-- [Deployment](docs/deployment.md): Docker image, configuration, backups
+- [Deployment](docs/deployment.md): release pipeline, server and GitHub setup, backups
 - [Agents (MCP)](docs/mcp.md): connecting agents, authorization, available tools

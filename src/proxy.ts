@@ -4,6 +4,7 @@
  * 1. Content Security Policy with a per-request nonce. Next.js reads the nonce
  *    from the request's CSP header and stamps it on its own scripts, so no
  *    inline script without the nonce can run (`'strict-dynamic'`).
+ *    HSTS and `upgrade-insecure-requests` follow `X-Forwarded-Proto`.
  * 2. Optimistic auth: requests without a session cookie go to /login. This is
  *    only a redirect convenience — the real check is `verifySession()` in the
  *    DAL, next to the data. No database access here.
@@ -15,11 +16,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-import { servedOverHttps } from "@/lib/env";
-
 const PUBLIC_ROUTES = ["/login", "/convite", "/.well-known"];
 
-function contentSecurityPolicy(nonce: string): string {
+function contentSecurityPolicy(nonce: string, https: boolean): string {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
@@ -33,7 +32,7 @@ function contentSecurityPolicy(nonce: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(servedOverHttps() ? ["upgrade-insecure-requests"] : []),
+    ...(https ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }
 
@@ -45,8 +44,13 @@ export default function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
+  // TLS ends at nginx, which reports the original scheme. Direct calls inside
+  // the Docker network (e.g. an agent on http://financas:3000) arrive without
+  // it and get neither HSTS nor an HTTPS upgrade.
+  const https =
+    req.headers.get("x-forwarded-proto") === "https" || req.nextUrl.protocol === "https:";
   const nonce = btoa(crypto.randomUUID());
-  const csp = contentSecurityPolicy(nonce);
+  const csp = contentSecurityPolicy(nonce, https);
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
@@ -54,7 +58,7 @@ export default function proxy(req: NextRequest) {
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set("Content-Security-Policy", csp);
-  if (servedOverHttps()) {
+  if (https) {
     res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
   return res;
