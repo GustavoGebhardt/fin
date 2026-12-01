@@ -36,6 +36,14 @@ jobs:
         run: |
           echo "::error::First stop the app (docker stop fin) and restore the database backup on the server (README → Rollback), then run again with database_restored checked."
           exit 1
+      - name: Require the deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::Secret DEPLOY_KEY is missing from the production environment (docs/deployment.md → GitHub settings)."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: production
