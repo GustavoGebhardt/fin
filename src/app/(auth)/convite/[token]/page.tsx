@@ -27,7 +27,7 @@ export default async function ConvitePage({ params }: { params: Promise<{ token:
       <div className="flex w-full max-w-sm flex-col gap-6">
         <div className="flex items-center justify-center gap-2 font-semibold">
           <Wallet className="size-5" />
-          Financeiro
+          Fin
         </div>
         <Card>
           <CardHeader className="text-center">

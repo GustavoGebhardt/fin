@@ -16,7 +16,7 @@ URL. Requires a public HTTPS address.
 **Claude Code**
 
 ```bash
-claude mcp add --transport http financeiro https://finance.example.com/api/mcp
+claude mcp add --transport http fin https://finance.example.com/api/mcp
 ```
 
 Then run `/mcp` and choose *Authenticate*.
@@ -26,7 +26,7 @@ Then run `/mcp` and choose *Authenticate*.
 ```json
 {
   "mcpServers": {
-    "financeiro": { "type": "http", "url": "https://finance.example.com/api/mcp" }
+    "fin": { "type": "http", "url": "https://finance.example.com/api/mcp" }
   }
 }
 ```

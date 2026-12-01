@@ -1,4 +1,4 @@
-# Financeiro
+# Fin
 
 Self-hosted household finance app. It tracks what actually happened and forecasts cash flow:
 a double-entry ledger with exact cents, credit card bills derived from each card's billing cycle,
@@ -49,7 +49,7 @@ Optional sample data for development: `npm run db:demo` (credentials are listed 
 |---|---|---|
 | `BETTER_AUTH_SECRET` | yes | Signing secret, 32+ characters (`openssl rand -base64 32`). |
 | `BETTER_AUTH_URL` | yes (production) | Public URL of the app. Base for invite links and the MCP endpoint. |
-| `DATABASE_URL` | yes | SQLite file, e.g. `file:./data/financeiro.db`. Preset in the Docker image. |
+| `DATABASE_URL` | yes | SQLite file, e.g. `file:./data/fin.db`. Preset in the Docker image. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | first start | First admin, created only while the database has no users. |
 | `LOGO_DEV_PUBLISHABLE_KEY` | no | [logo.dev](https://logo.dev) publishable key for merchant logos. |
 
@@ -78,8 +78,8 @@ and deploy state kept apart from code.
 | Recipe | `deploy/compose.template.yml` and `deploy/doco-cd.yml` on `main`. They change through normal pull requests. |
 | Deploy state | Orphan branch `production` containing only `.doco-cd.yml` and `deploy/compose.yml`, pinned to an image digest. It never receives merges. |
 | Promotion | After the owner approves the `production` environment, the Release workflow renders the template with the approved digest and commits `deploy: <short sha>` to `production`. That commit is the deploy. |
-| Server | Doco-CD polls only `production` and runs the stack: `backup` first, then `financas`, both non-root, read-only, with `cap_drop: ALL` and `no-new-privileges`. No published ports; nginx on the `proxy` network in front. |
-| Secrets | Only on the server, in `/home/ubuntu/apps/financas/.env` (chmod 600). See `.env.example`. |
+| Server | Doco-CD polls only `production` and runs the stack: `backup` first, then `fin`, both non-root, read-only, with `cap_drop: ALL` and `no-new-privileges`. No published ports; nginx on the `proxy` network in front. |
+| Secrets | Only on the server, in `/home/ubuntu/apps/fin/.env` (chmod 600). See `.env.example`. |
 | Repository | Actions pinned to commit SHAs and updated weekly by Dependabot, minimal permissions per job, `main` protected (pull request + `verify`), `production` writable only by the workflow's deploy key, 2FA for the owner. |
 | Tokens | GHCR: classic token with only `read:packages` and an expiry. Doco-CD: read-only repository token. Both are created directly on the server. |
 
@@ -97,7 +97,7 @@ Server layout, GitHub settings and backup details: [docs/deployment.md](docs/dep
 1. **Stop the app** on the server, so nothing is written during the swap:
 
    ```bash
-   docker stop financas
+   docker stop fin
    ```
 
 2. **Restore the database** from the backup taken just before the bad deploy. That deploy's
@@ -105,10 +105,10 @@ Server layout, GitHub settings and backup details: [docs/deployment.md](docs/dep
    folder:
 
    ```bash
-   cd /home/ubuntu/apps/financas/data
+   cd /home/ubuntu/apps/fin/data
    ls -1 backups/
-   sudo install -o 1000 -g 1000 -m 600 backups/<timestamp>.db financeiro.db
-   sudo rm -f financeiro.db-wal financeiro.db-shm
+   sudo install -o 1000 -g 1000 -m 600 backups/<timestamp>.db fin.db
+   sudo rm -f fin.db-wal fin.db-shm
    ```
 
 3. **Revert the image**: in GitHub, run **Actions → Rollback** from `main` with:

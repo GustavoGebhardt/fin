@@ -52,7 +52,7 @@ export function TopNav({
           className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.035em] outline-none"
         >
           <span className="ring-livre size-3.5!" aria-hidden />
-          financeiro
+          fin
         </Link>
 
         <nav aria-label="Principal" className="hidden h-14 items-center gap-6 lg:flex">

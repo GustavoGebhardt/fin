@@ -36,7 +36,7 @@ export function NavSheet({ trigger, isAdmin }: { trigger: ReactNode; isAdmin: bo
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent side="right" className="w-[85%] gap-0 overflow-y-auto p-0 sm:max-w-xs">
         <SheetHeader className="border-b px-5 py-4">
-          <SheetTitle className="text-left text-[17px] font-semibold tracking-[-0.03em]">financeiro</SheetTitle>
+          <SheetTitle className="text-left text-[17px] font-semibold tracking-[-0.03em]">fin</SheetTitle>
         </SheetHeader>
         <nav aria-label="Todas as telas" className="flex flex-col gap-6 px-3 py-4">
           <div className="flex flex-col gap-0.5">

@@ -34,7 +34,7 @@ jobs:
       - name: Require the database step
         if: ${{ !inputs.database_restored }}
         run: |
-          echo "::error::First stop the app (docker stop financas) and restore the database backup on the server (README → Rollback), then run again with database_restored checked."
+          echo "::error::First stop the app (docker stop fin) and restore the database backup on the server (README → Rollback), then run again with database_restored checked."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,14 +69,14 @@ jobs:
           This run was confirmed with "app stopped and database restored". If the reverted release changed
           the schema, that restore had to happen in this order, before this workflow:
 
-          1. Stop the app: `docker stop financas`
+          1. Stop the app: `docker stop fin`
           2. Restore the backup taken when the reverted deploy started (the newest file):
 
           ```bash
-          cd /home/ubuntu/apps/financas/data
+          cd /home/ubuntu/apps/fin/data
           ls -1 backups/
-          sudo install -o 1000 -g 1000 -m 600 backups/<timestamp>.db financeiro.db
-          sudo rm -f financeiro.db-wal financeiro.db-shm
+          sudo install -o 1000 -g 1000 -m 600 backups/<timestamp>.db fin.db
+          sudo rm -f fin.db-wal fin.db-shm
           ```
 
           3. Run this workflow from main.

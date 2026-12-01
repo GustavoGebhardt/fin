@@ -8,8 +8,8 @@
  * Recusa rodar em produção ou se o ledger já tiver lançamentos.
  *
  * Credenciais de teste (apenas para este banco de dev):
- *   admin   demo.admin@financeiro.local   / demo-admin-2026
- *   usuário demo.convidado@financeiro.local / demo-convidado-2026
+ *   admin   demo.admin@fin.local   / demo-admin-2026
+ *   usuário demo.convidado@fin.local / demo-convidado-2026
  */
 import { prepareDatabase } from "../src/db/bootstrap";
 import { openDb } from "../src/db/open";
@@ -35,8 +35,8 @@ import { allocate, type Cents } from "../src/domain/money";
 import { montarDespesa, montarTransferencia, type PostingInput } from "../src/domain/entries";
 import { hojeIso } from "../src/domain/dates";
 
-const ADMIN = { id: "demo-admin", name: "Admin Demo", email: "demo.admin@financeiro.local", senha: "demo-admin-2026" };
-const PARC = { id: "demo-convidado", name: "Convidado Demo", email: "demo.convidado@financeiro.local", senha: "demo-convidado-2026" };
+const ADMIN = { id: "demo-admin", name: "Admin Demo", email: "demo.admin@fin.local", senha: "demo-admin-2026" };
+const PARC = { id: "demo-convidado", name: "Convidado Demo", email: "demo.convidado@fin.local", senha: "demo-convidado-2026" };
 
 const R = (reais: number): Cents => BigInt(Math.round(reais * 100));
 

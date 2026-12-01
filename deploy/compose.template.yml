@@ -5,7 +5,7 @@
 # "production" branch, replacing __IMAGE__ with the approved image digest. That
 # commit is the deploy; Doco-CD on the server watches only that branch.
 # Secrets live on the server in the env file, never in Git.
-name: financas
+name: fin
 
 x-image: &image __IMAGE__
 
@@ -16,7 +16,7 @@ x-hardened: &hardened
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   volumes:
-    - /home/ubuntu/apps/financas/data:/data
+    - /home/ubuntu/apps/fin/data:/data
 
 services:
   # Runs to completion before every (re)start of the app: consistent copy of
@@ -30,14 +30,14 @@ services:
     tmpfs:
       - /tmp
 
-  financas:
+  fin:
     <<: *hardened
-    container_name: financas
+    container_name: fin
     restart: unless-stopped
     depends_on:
       backup:
         condition: service_completed_successfully
-    env_file: /home/ubuntu/apps/financas/.env
+    env_file: /home/ubuntu/apps/fin/.env
     networks: [proxy]
     mem_limit: 512m
     tmpfs:

@@ -9,7 +9,7 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import { openDb } from "../../db/open";
 
 export async function setup() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "financeiro-test-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fin-test-"));
   const url = `file:${path.join(dir, "test.db")}`;
   process.env.DATABASE_URL = url;
 

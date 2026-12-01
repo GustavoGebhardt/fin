@@ -45,7 +45,7 @@ export default function proxy(req: NextRequest) {
   }
 
   // TLS ends at nginx, which reports the original scheme. Direct calls inside
-  // the Docker network (e.g. an agent on http://financas:3000) arrive without
+  // the Docker network (e.g. an agent on http://fin:3000) arrive without
   // it and get neither HSTS nor an HTTPS upgrade.
   const https =
     req.headers.get("x-forwarded-proto") === "https" || req.nextUrl.protocol === "https:";

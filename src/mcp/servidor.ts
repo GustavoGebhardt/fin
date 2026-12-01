@@ -165,7 +165,7 @@ Ao trazer dados da caixa de entrada do usuário:
 
 Valores: sempre texto em reais ("1.234,56"); a saída traz centavos exatos e texto formatado.`;
 
-const GUIA = `# Guia do sistema financeiro
+const GUIA = `# Guia do Fin
 
 ${INSTRUCOES}
 
@@ -186,7 +186,7 @@ Categorias-grupo não recebem lançamento.`;
 
 export function criarServidorMcp(ator: Ator): McpServer {
   const server = new McpServer(
-    { name: "financeiro", title: "Financeiro", version: "1.0.0" },
+    { name: "fin", title: "Fin", version: "1.0.0" },
     { instructions: INSTRUCOES, capabilities: { completions: {} } },
   );
 
@@ -1026,14 +1026,14 @@ export function criarServidorMcp(ator: Ator): McpServer {
 
   server.registerResource(
     "guia",
-    "financeiro://guia",
+    "fin://guia",
     { title: "Guia do sistema", description: "Regras do domínio e mapa das ferramentas.", mimeType: "text/markdown" },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: GUIA }] }),
   );
 
   server.registerResource(
     "categorias",
-    "financeiro://categorias",
+    "fin://categorias",
     { title: "Categorias", description: "Árvore de categorias com eixos.", mimeType: "application/json" },
     async (uri) => {
       const cats = await listAllCategories();
@@ -1043,7 +1043,7 @@ export function criarServidorMcp(ator: Ator): McpServer {
 
   server.registerResource(
     "contas",
-    "financeiro://contas",
+    "fin://contas",
     { title: "Contas", description: "Contas reais com saldo.", mimeType: "application/json" },
     async (uri) => {
       const contas = await listContasReais();
@@ -1058,7 +1058,7 @@ export function criarServidorMcp(ator: Ator): McpServer {
 
   server.registerResource(
     "lancamento",
-    new ResourceTemplate("financeiro://lancamentos/{id}", { list: undefined }),
+    new ResourceTemplate("fin://lancamentos/{id}", { list: undefined }),
     { title: "Lançamento", description: "Um lançamento com todas as partidas.", mimeType: "application/json" },
     async (uri, { id }) => {
       const entries = await listEntries();
@@ -1080,7 +1080,7 @@ export function criarServidorMcp(ator: Ator): McpServer {
 
   server.registerResource(
     "fatura",
-    new ResourceTemplate("financeiro://faturas/{cartaoId}", {
+    new ResourceTemplate("fin://faturas/{cartaoId}", {
       list: undefined,
       complete: { cartaoId: (v) => completarConta(v, ["cartao"]) },
     }),

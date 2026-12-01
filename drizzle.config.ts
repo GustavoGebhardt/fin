@@ -7,6 +7,6 @@ export default defineConfig({
   schema: "./src/db/schema.ts",
   out: "./drizzle",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "file:./data/financeiro.db",
+    url: process.env.DATABASE_URL ?? "file:./data/fin.db",
   },
 });

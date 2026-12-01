@@ -127,9 +127,9 @@ export default async function AgentesPage() {
   const endpoint = `${base}/api/mcp`;
   const publico = endpoint.startsWith("https://") && !/\/\/(localhost|127\.|\[::1\])/.test(endpoint);
 
-  const cmdClaudeCode = `claude mcp add --transport http financeiro ${endpoint}`;
+  const cmdClaudeCode = `claude mcp add --transport http fin ${endpoint}`;
   const jsonGenerico = JSON.stringify(
-    { mcpServers: { financeiro: { type: "http", url: endpoint } } },
+    { mcpServers: { fin: { type: "http", url: endpoint } } },
     null,
     2,
   );
@@ -153,7 +153,7 @@ export default async function AgentesPage() {
             </span>
             <div>
               <p id="endpoint-titulo" className="font-display text-lg leading-tight font-semibold">
-                Servidor MCP do Financeiro
+                Servidor MCP do Fin
               </p>
               <p className="text-muted-foreground text-xs">Model Context Protocol · HTTP</p>
             </div>
@@ -187,7 +187,7 @@ export default async function AgentesPage() {
                 <span className="font-medium">Este endereço só existe nesta máquina.</span>{" "}
                 <span className="text-muted-foreground">
                   Funciona com o Claude Code aqui. Para o Claude na web, no app ou no celular, o
-                  Financeiro precisa estar publicado com HTTPS (veja o guia de deploy).
+                  Fin precisa estar publicado com HTTPS (veja o guia de deploy).
                 </span>
               </p>
             </div>
@@ -249,9 +249,9 @@ export default async function AgentesPage() {
                     <Menu>Conectores</Menu> e clique em <Menu>Adicionar conector personalizado</Menu>.
                   </p>
                 </Passo>
-                <Passo n={2} titulo="Cole o endereço do Financeiro">
+                <Passo n={2} titulo="Cole o endereço do Fin">
                   <p>
-                    Dê o nome <span className="text-foreground font-medium">Financeiro</span> e use
+                    Dê o nome <span className="text-foreground font-medium">Fin</span> e use
                     este endereço:
                   </p>
                   <Trecho codigo={endpoint} />
@@ -264,7 +264,7 @@ export default async function AgentesPage() {
                 </Passo>
                 <Passo n={3} titulo="Autorize com a sua conta">
                   <p>
-                    Clique em <Menu>Conectar</Menu>. Abre a tela de entrada do Financeiro: entre com
+                    Clique em <Menu>Conectar</Menu>. Abre a tela de entrada do Fin: entre com
                     seu e-mail e senha e o Claude volta já autorizado.
                   </p>
                 </Passo>
@@ -284,15 +284,15 @@ export default async function AgentesPage() {
                 <Passo n={1} titulo="Adicione o servidor no terminal">
                   <Trecho codigo={cmdClaudeCode} linguagem="Terminal" />
                   <p>
-                    Use <span className="money">--scope user</span> para ter o Financeiro em todos os
+                    Use <span className="money">--scope user</span> para ter o Fin em todos os
                     seus projetos.
                   </p>
                 </Passo>
                 <Passo n={2} titulo="Autentique">
                   <p>
                     Numa sessão do Claude Code, digite <span className="money text-foreground">/mcp</span>
-                    , escolha <span className="text-foreground font-medium">financeiro</span> e{" "}
-                    <Menu>Authenticate</Menu>. O navegador abre o login do Financeiro; ao entrar, a
+                    , escolha <span className="text-foreground font-medium">fin</span> e{" "}
+                    <Menu>Authenticate</Menu>. O navegador abre o login do Fin; ao entrar, a
                     sessão já fica autorizada.
                   </p>
                 </Passo>
@@ -322,7 +322,7 @@ export default async function AgentesPage() {
                   <p>
                     Na primeira chamada o servidor responde 401 e aponta para{" "}
                     <span className="money text-foreground">/.well-known/oauth-protected-resource</span>.
-                    O cliente se registra sozinho e abre o login do Financeiro — não há chave para
+                    O cliente se registra sozinho e abre o login do Fin — não há chave para
                     copiar nem token para colar.
                   </p>
                 </Passo>

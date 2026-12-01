@@ -36,7 +36,7 @@ of none. The promotion pushes with `DEPLOY_KEY`, so the job itself keeps `conten
 
 - **`backup`**: same image and hardening, no network. It writes `VACUUM INTO
   /data/backups/<timestamp>.db`, keeps the 7 newest copies and skips when there is no database yet.
-- **`financas`**: starts only after the backup succeeds (`service_completed_successfully`).
+- **`fin`**: starts only after the backup succeeds (`service_completed_successfully`).
   - Runs as uid 1000 on a read-only filesystem (tmpfs for `/tmp` and the Next.js cache), with
     `cap_drop: ALL`, `no-new-privileges` and a 512 MB memory limit.
   - Joins the external `proxy` network and publishes no ports.
@@ -46,7 +46,7 @@ of none. The promotion pushes with `DEPLOY_KEY`, so the job itself keeps `conten
 
 ### Requests through nginx and direct calls
 
-nginx terminates TLS, accepts only the private network and forwards to `financas:3000` with:
+nginx terminates TLS, accepts only the private network and forwards to `fin:3000` with:
 
 ```nginx
 proxy_set_header Host              $host;
@@ -55,7 +55,7 @@ proxy_set_header X-Real-IP         $remote_addr;
 proxy_set_header X-Forwarded-Proto https;
 ```
 
-Other containers on the `proxy` network can also reach `http://financas:3000` directly, for example
+Other containers on the `proxy` network can also reach `http://fin:3000` directly, for example
 an agent calling the MCP endpoint. The app therefore treats the headers as hints, not guarantees:
 
 - **Rate limiting** uses `X-Forwarded-For`. When it is missing, Next.js fills it with the
@@ -68,16 +68,16 @@ an agent calling the MCP endpoint. The app therefore treats the headers as hints
 ## Server
 
 ```
-/home/ubuntu/apps/financas/
+/home/ubuntu/apps/fin/
   .env     chmod 600. Variables listed in .env.example.
-  data/    owned by uid 1000 (sudo chown -R 1000:1000 data): financeiro.db and backups/
+  data/    owned by uid 1000 (sudo chown -R 1000:1000 data): fin.db and backups/
 ```
 
 - `BETTER_AUTH_URL` is the app's HTTPS address on the private network. Generate
   `BETTER_AUTH_SECRET` once (`openssl rand -base64 32`) and keep it: changing it ends every session and
   agent token.
 - Remove `ADMIN_PASSWORD` after the first start.
-- Doco-CD polls only the `production` branch. Mount `/home/ubuntu/apps/financas` into the Doco-CD
+- Doco-CD polls only the `production` branch. Mount `/home/ubuntu/apps/fin` into the Doco-CD
   container at the same path, because Doco-CD reads `env_file` itself.
 
 ## GitHub settings
@@ -106,8 +106,8 @@ A backup runs automatically before every deploy. For an ad-hoc copy, using the r
 
 ```bash
 docker run --rm --network none --user 1000:1000 \
-  -v /home/ubuntu/apps/financas/data:/data \
-  "$(docker inspect --format '{{.Config.Image}}' financas)" node scripts/backup.mjs
+  -v /home/ubuntu/apps/fin/data:/data \
+  "$(docker inspect --format '{{.Config.Image}}' fin)" node scripts/backup.mjs
 ```
 
 Copy `data/backups/` off the server regularly. Backups on the same disk do not survive losing the
@@ -119,14 +119,14 @@ Admins can set a new password for any user under **Usuários**. If the only admi
 stop the app and run the CLI from a checkout of the repository against a copy of the database:
 
 ```bash
-DATABASE_URL=file:/path/to/financeiro.db npm run user:create -- you@example.com
+DATABASE_URL=file:/path/to/fin.db npm run user:create -- you@example.com
 ```
 
 ## Running the image elsewhere
 
 ```bash
-docker run -p 3000:3000 -v financeiro-data:/data --env-file .env <image>
+docker run -p 3000:3000 -v fin-data:/data --env-file .env <image>
 ```
 
-`DATABASE_URL` is preset to `file:/data/financeiro.db`. Run a single instance, because SQLite and the
+`DATABASE_URL` is preset to `file:/data/fin.db`. Run a single instance, because SQLite and the
 in-memory rate limiter assume one process.

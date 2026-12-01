@@ -20,11 +20,11 @@ const fragment = Fragment_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Financeiro",
-    template: "%s · Financeiro",
+    default: "Fin",
+    template: "%s · Fin",
   },
   description: "Rastreia a realidade e prevê o caixa.",
-  appleWebApp: { capable: true, title: "Financeiro", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Fin", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
