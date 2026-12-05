@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn } from "@/lib/auth/client";
 
-export function LoginForm({ continuar }: { continuar: string | null }) {
+export function LoginForm({ oauth }: { oauth: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,23 +19,16 @@ export function LoginForm({ continuar }: { continuar: string | null }) {
     e.preventDefault();
     setPending(true);
     setError(null);
-    // No fluxo OAuth (conector MCP) o servidor responde ao login com um
-    // redirect para o conector, em outra origem: o fetch NÃO pode segui-lo.
-    // Com redirect "manual" a resposta vem opaca (status 0), mas o cookie de
-    // sessão já foi gravado — então seguimos nós mesmos para o authorize.
-    const { error } = await signIn.email(
-      { email, password },
-      continuar ? { redirect: "manual" } : undefined,
-    );
-    if (error && !(continuar && error.status === 0)) {
+    // In an agent's authorization (OAuth), the auth client sends the signed
+    // request along and the server answers with the next step (consent page),
+    // which the client follows by itself.
+    const { error } = await signIn.email({ email, password });
+    if (error) {
       setPending(false);
       setError(error.message ?? "Falha ao entrar");
       return;
     }
-    if (continuar) {
-      window.location.assign(continuar);
-      return;
-    }
+    if (oauth) return;
     setPending(false);
     router.push("/");
     router.refresh();
