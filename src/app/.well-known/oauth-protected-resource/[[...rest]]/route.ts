@@ -3,7 +3,21 @@
  * de autorização emite tokens para `/api/mcp`. Também atende o
  * sufixo de caminho (`/.well-known/oauth-protected-resource/api/mcp`).
  */
-import { oAuthProtectedResourceMetadata } from "better-auth/plugins";
-import { auth } from "@/lib/auth/auth";
+import { authIssuer, mcpResource } from "@/lib/auth/mcp-resource";
 
-export const GET = oAuthProtectedResourceMetadata(auth);
+export function GET() {
+  return Response.json(
+    {
+      resource: mcpResource(),
+      authorization_servers: [authIssuer()],
+      bearer_methods_supported: ["header"],
+      scopes_supported: ["openid", "profile", "email", "offline_access"],
+    },
+    {
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=3600",
+      },
+    },
+  );
+}

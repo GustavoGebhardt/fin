@@ -4,7 +4,8 @@ The app exposes a [Model Context Protocol](https://modelcontextprotocol.io) serv
 read and operate the household finances on behalf of a user.
 
 - **Endpoint:** `<BETTER_AUTH_URL>/api/mcp` (Streamable HTTP, stateless)
-- **Auth:** OAuth 2.1 with dynamic client registration, PKCE (S256) and an explicit consent screen
+- **Auth:** OAuth 2.1 (`@better-auth/oauth-provider`) with dynamic client registration, PKCE (S256),
+  resource indicators (RFC 8707) and an explicit consent screen
 - In the app, **Conectar agente** (`/agentes`) shows the endpoint, step-by-step setup per client and
   the agents you have authorized, with a button to disconnect them.
 
@@ -35,15 +36,20 @@ Then run `/mcp` and choose *Authenticate*.
 
 1. The client calls the endpoint, receives `401` with `WWW-Authenticate`, and discovers the
    authorization server via `/.well-known/oauth-protected-resource` and
-   `/.well-known/oauth-authorization-server`.
-2. It registers itself (RFC 7591) and opens the app's login page.
-3. After signing in, the user sees the consent screen (`/autorizar`) with the client's name and the
-   address it will return to. Nothing is granted until they choose **Permitir**.
-4. The client receives a one-hour access token and a refresh token. The agent acts as that user,
-   with the same permissions; admin-only tools are only offered to admins.
+   `/.well-known/oauth-authorization-server` (issuer `<BETTER_AUTH_URL>/api/auth`).
+2. It registers itself (RFC 7591, `/api/auth/oauth2/register`) and opens the authorize URL. A client
+   with a loopback `http` redirect (Claude Code) is registered as native; any other redirect must be
+   `https`.
+3. The app's login page receives a signed copy of the request. After signing in, the user sees the
+   consent screen (`/autorizar`) with the client's name and the address it will return to. Nothing is
+   granted until they choose **Permitir**.
+4. The client receives a one-hour opaque access token for `<BETTER_AUTH_URL>/api/mcp` and a refresh
+   token. The agent acts as that user, with the same permissions; admin-only tools are only offered
+   to admins.
 
-Consent is required on every authorization, including for clients authorized before. Disconnecting
-an agent deletes its tokens and consent for that user.
+Consent is required on every authorization, including for clients authorized before:
+`src/app/api/auth/[...all]/route.ts` adds `prompt=consent` to every authorize request. Disconnecting
+an agent deletes its tokens and consent for that user, and the MCP endpoint refuses its token at once.
 
 ## Capabilities
 

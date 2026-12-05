@@ -5,12 +5,7 @@
  */
 import { execFileSync } from "node:child_process";
 
-const NOT_APPLICABLE = {
-  // better-auth < 1.7.7. The fix requires 1.7, which drops the `mcp` plugin.
-  "GHSA-965c-763c-88jm": "needs the magic-link plugin plus social/generic OAuth sign-in; neither is enabled",
-  "GHSA-r4xp-prcw-77qf": "needs the oauth-proxy plugin; not enabled",
-  "GHSA-q84f-53jg-9ppm": "needs the device-authorization plugin; not enabled",
-};
+const NOT_APPLICABLE = {};
 
 let report;
 try {

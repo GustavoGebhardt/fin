@@ -3,7 +3,9 @@
  * clientes MCP procuram. Também atende o sufixo de caminho
  * (`/.well-known/oauth-authorization-server/api/auth`).
  */
-import { oAuthDiscoveryMetadata } from "better-auth/plugins";
+import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { auth } from "@/lib/auth/auth";
 
-export const GET = oAuthDiscoveryMetadata(auth);
+export const GET = oauthProviderAuthServerMetadata(auth, {
+  headers: { "Access-Control-Allow-Origin": "*" },
+});

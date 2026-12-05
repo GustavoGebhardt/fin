@@ -1,14 +1,33 @@
 /**
  * Agentes (clientes MCP) que o usuário autorizou via OAuth.
  *
- * Um agente "conectado" é um cliente OAuth com token emitido para o usuário.
- * Desconectar apaga tokens e consentimento desse par: o próximo uso exige
- * novo login, e o registro do cliente (DCR) fica — é inofensivo sem token.
+ * An agent is "connected" once the user accepted its consent. Disconnecting
+ * deletes that pair's tokens and consent: the next use needs a new sign-in and
+ * consent. The client registration (DCR) stays; it is harmless without tokens.
  */
 import "server-only";
-import { and, desc, eq, max, min } from "drizzle-orm";
+import { and, eq, gt, isNull, max } from "drizzle-orm";
 import { db } from "@/db/client";
-import { oauthAccessToken, oauthApplication, oauthConsent } from "@/db/auth-schema";
+import {
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
+  session,
+} from "@/db/auth-schema";
+import { mcpResource } from "@/lib/auth/mcp-resource";
+import { hashOAuthToken } from "@/lib/auth/token-hash";
+
+/** Array column written by the Better Auth adapter (JSON text in SQLite). */
+function jsonArray(value: string | null): unknown[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export interface AgenteConectado {
   clientId: string;
@@ -20,27 +39,46 @@ export interface AgenteConectado {
 }
 
 export async function listAgentesConectados(userId: string): Promise<AgenteConectado[]> {
-  const rows = await db
+  const consents = await db
     .select({
-      clientId: oauthAccessToken.clientId,
-      nome: oauthApplication.name,
-      conectadoEm: min(oauthAccessToken.createdAt),
-      ultimoAcesso: max(oauthAccessToken.updatedAt),
-      expira: max(oauthAccessToken.refreshTokenExpiresAt),
+      clientId: oauthConsent.clientId,
+      nome: oauthClient.name,
+      conectadoEm: oauthConsent.createdAt,
+      autorizadoEm: oauthConsent.updatedAt,
     })
+    .from(oauthConsent)
+    .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .where(eq(oauthConsent.userId, userId));
+  if (consents.length === 0) return [];
+
+  const agora = new Date();
+  const acessos = await db
+    .select({ clientId: oauthAccessToken.clientId, ultimo: max(oauthAccessToken.createdAt) })
     .from(oauthAccessToken)
-    .innerJoin(oauthApplication, eq(oauthApplication.clientId, oauthAccessToken.clientId))
     .where(eq(oauthAccessToken.userId, userId))
-    .groupBy(oauthAccessToken.clientId, oauthApplication.name)
-    .orderBy(desc(max(oauthAccessToken.updatedAt)));
-  const agora = Date.now();
-  return rows.map((r) => ({
-    clientId: r.clientId,
-    nome: r.nome,
-    conectadoEm: new Date(r.conectadoEm ?? 0),
-    ultimoAcesso: new Date(r.ultimoAcesso ?? 0),
-    ativo: new Date(r.expira ?? 0).getTime() > agora,
-  }));
+    .groupBy(oauthAccessToken.clientId);
+  const vivos = await db
+    .selectDistinct({ clientId: oauthRefreshToken.clientId })
+    .from(oauthRefreshToken)
+    .where(
+      and(
+        eq(oauthRefreshToken.userId, userId),
+        isNull(oauthRefreshToken.revoked),
+        gt(oauthRefreshToken.expiresAt, agora),
+      ),
+    );
+  const ultimoPorCliente = new Map(acessos.map((a) => [a.clientId, a.ultimo]));
+  const ativos = new Set(vivos.map((v) => v.clientId));
+
+  return consents
+    .map((c) => ({
+      clientId: c.clientId,
+      nome: c.nome ?? c.clientId,
+      conectadoEm: c.conectadoEm,
+      ultimoAcesso: new Date(ultimoPorCliente.get(c.clientId) ?? c.autorizadoEm),
+      ativo: ativos.has(c.clientId),
+    }))
+    .sort((a, b) => b.ultimoAcesso.getTime() - a.ultimoAcesso.getTime());
 }
 
 export async function desconectarAgente(userId: string, clientId: string): Promise<void> {
@@ -48,6 +86,9 @@ export async function desconectarAgente(userId: string, clientId: string): Promi
     await tx
       .delete(oauthAccessToken)
       .where(and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId)));
+    await tx
+      .delete(oauthRefreshToken)
+      .where(and(eq(oauthRefreshToken.userId, userId), eq(oauthRefreshToken.clientId, clientId)));
     await tx
       .delete(oauthConsent)
       .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)));
@@ -58,20 +99,53 @@ export async function desconectarAgente(userId: string, clientId: string): Promi
 export async function clienteOAuth(clientId: string) {
   const [c] = await db
     .select({
-      nome: oauthApplication.name,
-      redirectUrls: oauthApplication.redirectUrls,
-      disabled: oauthApplication.disabled,
+      nome: oauthClient.name,
+      redirectUris: oauthClient.redirectUris,
+      disabled: oauthClient.disabled,
     })
-    .from(oauthApplication)
-    .where(eq(oauthApplication.clientId, clientId));
+    .from(oauthClient)
+    .where(eq(oauthClient.clientId, clientId));
   if (!c || c.disabled) return null;
   const destinos = [
     ...new Set(
-      c.redirectUrls
-        .split(",")
-        .map((u) => (URL.canParse(u) ? new URL(u).host : null))
+      jsonArray(c.redirectUris)
+        .map((u) => (typeof u === "string" && URL.canParse(u) ? new URL(u).host : null))
         .filter((h): h is string => Boolean(h)),
     ),
   ];
-  return { nome: c.nome, destinos };
+  return { nome: c.nome ?? "Agente sem nome", destinos };
+}
+
+/**
+ * User behind an MCP bearer token, or null when the token is unknown, expired,
+ * revoked, issued for another resource, or its client was disabled. Mirrors the
+ * provider's own opaque-token validation (including the bound session, when the
+ * token has one).
+ */
+export async function donoDoTokenMcp(token: string): Promise<string | null> {
+  const agora = new Date();
+  const [t] = await db
+    .select({
+      userId: oauthAccessToken.userId,
+      expiresAt: oauthAccessToken.expiresAt,
+      revoked: oauthAccessToken.revoked,
+      resources: oauthAccessToken.resources,
+      sessionId: oauthAccessToken.sessionId,
+      clientDisabled: oauthClient.disabled,
+    })
+    .from(oauthAccessToken)
+    .innerJoin(oauthClient, eq(oauthClient.clientId, oauthAccessToken.clientId))
+    .where(eq(oauthAccessToken.token, hashOAuthToken(token)));
+  if (!t?.userId || t.revoked || t.clientDisabled || t.expiresAt <= agora) return null;
+
+  if (!jsonArray(t.resources).includes(mcpResource())) return null;
+
+  if (t.sessionId) {
+    const [s] = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(and(eq(session.id, t.sessionId), gt(session.expiresAt, agora)));
+    if (!s) return null;
+  }
+  return t.userId;
 }

@@ -29,8 +29,8 @@ application or infrastructure, and `src/app` never touches `@/db` directly.
   input with Zod, calls a use case in `src/server/operacoes.ts` (or the module that owns the entity)
   and revalidates or redirects. Server Actions are reachable by direct POST, so the check is never
   optional.
-- **Agents:** `POST /api/mcp` validates the OAuth access token (`withMcpAuth`), loads the token's user
-  and builds an MCP server acting as that user. Tools call the same use cases as the UI.
+- **Agents:** `POST /api/mcp` looks up the opaque OAuth access token (`donoDoTokenMcp` in
+  `src/server/agentes.ts`), loads the token's user and builds an MCP server acting as that user. Tools call the same use cases as the UI.
 
 All users of the instance see and edit the same household data. Admins also manage users and
 invites. The "visão" (view) only filters the numbers by account holder; it is not an access control.

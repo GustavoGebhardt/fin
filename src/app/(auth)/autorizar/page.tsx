@@ -1,6 +1,6 @@
 /**
- * OAuth consent for MCP agents. Better Auth sends the browser here after
- * sign-in with a one-time `consent_code`; nothing is granted until the user
+ * OAuth consent for MCP agents. The provider sends the browser here after
+ * sign-in with a signed copy of the request; nothing is granted until the user
  * accepts. Shows who is asking and where the browser will be sent back to,
  * which is what tells a real connector apart from a phishing client.
  */
@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { Bot } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { verifiedOAuthQuery } from "@/lib/auth/oauth-query";
 import { getOptionalSession } from "@/lib/dal";
 import { clienteOAuth } from "@/server/agentes";
 
@@ -29,10 +30,9 @@ export default async function AutorizarPage({
   const session = await getOptionalSession();
   if (!session) redirect("/login");
 
-  const sp = await searchParams;
-  const code = typeof sp.consent_code === "string" ? sp.consent_code : null;
-  const clientId = typeof sp.client_id === "string" ? sp.client_id : null;
-  const cliente = code && clientId ? await clienteOAuth(clientId) : null;
+  const pedido = await verifiedOAuthQuery(await searchParams);
+  const clientId = pedido?.get("client_id");
+  const cliente = clientId ? await clienteOAuth(clientId) : null;
 
   return (
     <main className="flex min-h-dvh w-full items-center justify-center p-6">
@@ -51,7 +51,7 @@ export default async function AutorizarPage({
                 : "Este pedido de autorização expirou ou está incompleto. Comece a conexão de novo pelo agente."}
             </CardDescription>
           </CardHeader>
-          {cliente && code && (
+          {cliente && (
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">
                 <p className="label">O agente poderá</p>
@@ -75,7 +75,7 @@ export default async function AutorizarPage({
                   </p>
                 </div>
               )}
-              <ConsentForm code={code} />
+              <ConsentForm />
               <p className="text-muted-foreground text-xs">
                 Você pode desconectar o agente a qualquer momento em Conectar agente.
               </p>
