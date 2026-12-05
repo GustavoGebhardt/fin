@@ -2,12 +2,12 @@
 # through a normal pull request on main.
 #
 # The Release workflow copies this file to deploy/compose.yml on the orphan
-# "production" branch, replacing ghcr.io/gustavogebhardt/fin@sha256:28b0e666eae7385c2c6b5f200fdfbecbdf06dbe64f2ddaaf5b04ed24891086da with the approved image digest. That
+# "production" branch, replacing ghcr.io/gustavogebhardt/fin@sha256:a416dba461feca7dfb797ee9318601e6fcb1122b07c18ce2f4da719ecb7c7a4e with the approved image digest. That
 # commit is the deploy; Doco-CD on the server watches only that branch.
 # Secrets live on the server in the env file, never in Git.
 name: fin
 
-x-image: &image ghcr.io/gustavogebhardt/fin@sha256:28b0e666eae7385c2c6b5f200fdfbecbdf06dbe64f2ddaaf5b04ed24891086da
+x-image: &image ghcr.io/gustavogebhardt/fin@sha256:a416dba461feca7dfb797ee9318601e6fcb1122b07c18ce2f4da719ecb7c7a4e
 
 x-hardened: &hardened
   image: *image
