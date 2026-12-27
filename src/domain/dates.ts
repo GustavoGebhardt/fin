@@ -38,6 +38,16 @@ export function inicioDoMes(ref: Date): { inicio: Date; proximo: Date } {
   };
 }
 
+/** Mês civil de `ref` no formato `YYYY-MM` (UTC, como `inicioDoMes`). */
+export function mesCivil(ref: Date): string {
+  return inicioDoMes(ref).inicio.toISOString().slice(0, 7);
+}
+
+/** `YYYY-MM` válido (mês 01–12). */
+export function mesInicioValido(valor: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(valor);
+}
+
 /**
  * Fuso do dono (single-user, Brasil). "Hoje" é decidido AQUI, não pelo relógio
  * do servidor: o container roda em UTC e, depois das 21h em Brasília, `new Date()`

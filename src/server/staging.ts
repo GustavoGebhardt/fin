@@ -19,6 +19,12 @@ import {
   ensureIofAccount,
 } from "./catalog";
 import { casarParcelaFaturada } from "./installments";
+import {
+  coincidenciasDeFixo,
+  getRecurringExpense,
+  recurringComStatusMes,
+  type CoincidenciaFixo,
+} from "./recurring";
 
 /**
  * Fontes das linhas PROPOSTAS por um agente via MCP: conta corrente
@@ -131,6 +137,25 @@ export async function listPendingStaging() {
     .orderBy(stagingTransactions.occurredOn);
 }
 
+export type PendenteComFixo = Awaited<ReturnType<typeof listPendingStaging>>[number] & {
+  coincidenciasFixo: CoincidenciaFixo[];
+};
+
+/** Fila de confirmação com o cruzamento contra fixos da mesma conta. */
+export async function listPendingStagingComFixos(): Promise<PendenteComFixo[]> {
+  const pendentes = await listPendingStaging();
+  return Promise.all(
+    pendentes.map(async (p) => ({
+      ...p,
+      coincidenciasFixo: await coincidenciasDeFixo({
+        accountId: p.accountId,
+        amount: p.amount,
+        occurredOn: p.occurredOn,
+      }),
+    })),
+  );
+}
+
 export async function countPendingStaging(): Promise<number> {
   const rows = await db
     .select({ n: sql<string>`count(*)` })
@@ -155,14 +180,41 @@ export async function confirmStaging(
   id: string,
   categoryId?: string,
   autor?: string,
+  recurringExpenseId?: string,
 ): Promise<{ error?: string }> {
   const s = (
     await db.select().from(stagingTransactions).where(eq(stagingTransactions.id, id))
   )[0];
   if (!s || s.status !== "pending") return { error: "Lançamento não está pendente" };
-  if (categoryId && !(await categoriaFolhaAtiva(categoryId))) {
+
+  let categoria = categoryId;
+  let fixoId: string | undefined;
+  if (recurringExpenseId) {
+    if (s.amount >= 0n) return { error: "Só despesas podem ser vinculadas a um fixo" };
+    if (
+      s.tipo === "pagamento" ||
+      s.tipo === "iof" ||
+      /pagamento de fatura/i.test(s.description)
+    ) {
+      return { error: "Esta linha não pode ser vinculada a um fixo" };
+    }
+    const fixo = await getRecurringExpense(recurringExpenseId);
+    if (!fixo || !fixo.active) return { error: "Fixo inválido ou arquivado" };
+    if (fixo.accountId !== s.accountId) return { error: "O fixo é de outra conta" };
+    const doMes = await recurringComStatusMes(s.occurredOn);
+    const status = doMes.find((f) => f.id === fixo.id);
+    if (status && !status.vigenteNoMes) return { error: "Este fixo ainda não vale neste mês" };
+    if (status?.lancado) {
+      return { error: "Este fixo já foi lançado neste mês — descarte a linha se for duplicata" };
+    }
+    categoria ??= fixo.categoryId;
+    fixoId = fixo.id;
+  }
+
+  if (categoria && !(await categoriaFolhaAtiva(categoria))) {
     return { error: "Categoria inválida" };
   }
+  categoryId = categoria;
 
   const abs = s.amount < 0n ? -s.amount : s.amount;
   let postings: { accountId: string; amount: Cents }[];
@@ -213,7 +265,7 @@ export async function confirmStaging(
       const iofId = await ensureIofAccount();
       postings = montarDespesa({ despesaAccountId: iofId, origemAccountId: s.accountId, valor: abs });
     } else {
-      let categoria = categoryId;
+      let categoriaParcela = categoryId;
       if (s.installmentNumero && s.installmentTotal) {
         const casado = await casarParcelaFaturada({
           cardAccountId: s.accountId,
@@ -227,12 +279,12 @@ export async function confirmStaging(
         }
         if (casado) {
           plano = { id: casado.id, numero: s.installmentNumero };
-          categoria ??= casado.categoryId; // R1b: a parcela herda a categoria do pai.
+          categoriaParcela ??= casado.categoryId; // R1b: a parcela herda a categoria do pai.
         }
         memo = `${s.description} (${s.installmentNumero}/${s.installmentTotal})`;
       }
-      if (!categoria) return { error: "Escolha a categoria" };
-      const despesaAccountId = await ensureExpenseAccountForCategory(categoria);
+      if (!categoriaParcela) return { error: "Escolha a categoria" };
+      const despesaAccountId = await ensureExpenseAccountForCategory(categoriaParcela);
       postings = montarDespesa({ despesaAccountId, origemAccountId: s.accountId, valor: abs });
     }
   }
@@ -248,7 +300,13 @@ export async function confirmStaging(
     if (!claimed) return { error: "Lançamento não está pendente" };
 
     const entryId = await recordEntry(
-      { occurredOn: s.occurredOn, memo, postings, createdBy: autor },
+      {
+        occurredOn: s.occurredOn,
+        memo,
+        postings,
+        createdBy: autor,
+        recurringExpenseId: fixoId,
+      },
       tx,
     );
     await tx

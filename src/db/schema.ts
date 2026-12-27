@@ -104,6 +104,9 @@ export const accountHolders = sqliteTable(
   ],
 );
 
+/** Tipo do valor cadastrado do fixo: exato ou estimado/variável (luz, água, gás). */
+export const AMOUNT_KIND = ["exato", "estimado"] as const;
+
 /** Despesa fixa recorrente (assinatura) — base do piso fixo do mês (R6). */
 export const recurringExpenses = sqliteTable("recurring_expenses", {
   id: text("id").primaryKey(),
@@ -116,9 +119,26 @@ export const recurringExpenses = sqliteTable("recurring_expenses", {
     .notNull()
     .references(() => accounts.id),
   amountCents: cents("amount_cents").notNull(),
+  // Valor cadastrado é o previsto; `estimado` avisa que o faturado pode diferir.
+  amountKind: text("amount_kind", { enum: AMOUNT_KIND }).notNull().default("exato"),
+  // Dia previsto/vencimento no mês (1–31), só informativo.
+  dueDay: integer("due_day"),
+  note: text("note"),
+  // Mês de início YYYY-MM: antes disso o fixo não entra na previsão.
+  startsAt: text("starts_at"),
   active: bool("active").notNull().default(true),
   createdAt: createdAt(),
-});
+}, (t) => [
+  check("recurring_expenses_amount_kind_ck", sql`${t.amountKind} in ('exato', 'estimado')`),
+  check(
+    "recurring_expenses_due_day_ck",
+    sql`${t.dueDay} is null or (${t.dueDay} >= 1 and ${t.dueDay} <= 31)`,
+  ),
+  check(
+    "recurring_expenses_starts_at_ck",
+    sql`${t.startsAt} is null or ${t.startsAt} glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]'`,
+  ),
+]);
 
 /** Evento contábil: agrupa lançamentos que fecham em zero. */
 export const ledgerEntries = sqliteTable("ledger_entries", {

@@ -9,8 +9,10 @@ export async function confirmarLancamento(formData: FormData) {
   const { user: autor } = await verifySession();
   const id = String(formData.get("id") ?? "");
   const categoriaId = String(formData.get("categoriaId") ?? "") || undefined;
-  if (id) await confirmStaging(id, categoriaId, autor.id);
+  const fixoId = String(formData.get("fixoId") ?? "") || undefined;
+  if (id) await confirmStaging(id, categoriaId, autor.id, fixoId);
   revalidatePath("/confirmar");
+  revalidatePath("/previsao");
   revalidatePath("/");
 }
 

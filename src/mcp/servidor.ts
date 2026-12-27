@@ -41,13 +41,13 @@ import { listInstallmentPlans, parcelasDoMes, totalParcelasFuturas } from "@/ser
 import { criarConvite } from "@/server/invites";
 import * as operacoes from "@/server/operacoes";
 import { baixarAReceberDaContraparte, listCounterpartyBalances } from "@/server/receivables";
-import { recurringComStatusMes, registrarOcorrenciaFixo } from "@/server/recurring";
+import { listRecurringExpenses, recurringComStatusMes } from "@/server/recurring";
 import { gastoPorCategoria, gastoPorMes, totalIof } from "@/server/reporting";
 import { saldosReais } from "@/server/reconciliation";
 import {
   confirmStaging,
   discardStaging,
-  listPendingStaging,
+  listPendingStagingComFixos,
   setSuggestedCategory,
 } from "@/server/staging";
 import { custoPorTag, listTags } from "@/server/tags";
@@ -175,7 +175,7 @@ ${INSTRUCOES}
 - Trazer de fora (vai para a fila): importar_extrato, propor_lancamento, sugerir_categoria.
 - Fila: confirmar_pendente, descartar_pendente.
 - Corrigir: estornar_lancamento, baixar_a_receber.
-- Cadastros: salvar_conta, arquivar_conta, salvar_categoria, arquivar_categoria, salvar_contraparte, criar_projeto, criar_fixo.
+- Cadastros: salvar_conta, arquivar_conta, salvar_categoria, arquivar_categoria, salvar_contraparte, criar_projeto, criar_fixo, editar_fixo, arquivar_fixo.
 - Pessoas (admin): listar_usuarios, convidar_pessoa.
 
 ## Eixos das categorias
@@ -228,10 +228,10 @@ export function criarServidorMcp(ator: Ator): McpServer {
         totalParcelasFuturas(visao),
         recurringComStatusMes(hoje(), visao),
         parcelasDoMes(hoje(), visao),
-        listPendingStaging(),
+        listPendingStagingComFixos(),
       ]);
       const livre = livreDeVerdade(entries, parcelas);
-      const fixosPendentes = sum(recs.filter((r) => !r.lancado).map((r) => r.amount));
+      const fixosPendentes = sum(recs.filter((r) => r.vigenteNoMes && !r.lancado).map((r) => r.amount));
       const previsao = { livre, fixosPendentes, parcelasDoMes: parcMes };
       return ok(
         {
@@ -392,19 +392,35 @@ export function criarServidorMcp(ator: Ator): McpServer {
     "listar_fixos",
     {
       title: "Listar fixos do mês",
-      description: "Despesas fixas recorrentes e se já foram lançadas no mês atual.",
+      description:
+        "Despesas fixas recorrentes com conta, titulares, categoria, dia previsto, observação, início, tipo de valor e se já foram lançadas no mês. Inclui previsto × faturado quando já lançado.",
+      inputSchema: { incluir_arquivados: z.boolean().optional() },
       annotations: LEITURA,
     },
-    async () => {
-      const recs = await recurringComStatusMes();
+    async ({ incluir_arquivados }) => {
+      const recs = incluir_arquivados
+        ? await listRecurringExpenses({ incluirArquivados: true })
+        : await recurringComStatusMes();
       return ok({
         fixos: recs.map((r) => ({
           id: r.id,
           descricao: r.description,
           valor: dinheiro(r.amount),
+          tipoValor: r.amountKind,
           categoriaId: r.categoryId,
+          categoria: r.categoryName,
           contaId: r.accountId,
+          conta: r.accountName,
+          tipoConta: r.accountKind,
+          titulares: r.titulares.map((t) => t.name),
+          diaPrevisto: r.dueDay,
+          observacao: r.note,
+          inicio: r.startsAt,
+          ativo: r.active,
+          vigenteNoMes: r.vigenteNoMes,
           lancadoNoMes: r.lancado,
+          faturado: r.faturado != null ? dinheiro(r.faturado) : null,
+          diferenca: r.diferenca != null ? dinheiro(r.diferenca) : null,
         })),
       });
     },
@@ -478,7 +494,7 @@ export function criarServidorMcp(ator: Ator): McpServer {
       annotations: LEITURA,
     },
     async () => {
-      const pend = await listPendingStaging();
+      const pend = await listPendingStagingComFixos();
       return ok({
         pendentes: pend.map((p) => ({
           id: p.id,
@@ -490,6 +506,15 @@ export function criarServidorMcp(ator: Ator): McpServer {
           tipo: p.tipo,
           parcela: p.installmentNumero ? `${p.installmentNumero}/${p.installmentTotal}` : null,
           categoriaSugeridaId: p.suggestedCategoryId,
+          coincidenciasFixo: p.coincidenciasFixo.map((c) => ({
+            fixoId: c.fixoId,
+            descricao: c.descricao,
+            previsto: dinheiro(c.previsto),
+            tipoValor: c.amountKind,
+            lancadoNoMes: c.lancadoNoMes,
+            proximidade: c.proximidade,
+            sugestao: c.lancadoNoMes ? "possivel_duplicidade" : "vincular",
+          })),
         })),
       });
     },
@@ -678,14 +703,25 @@ export function criarServidorMcp(ator: Ator): McpServer {
     "lancar_fixo_do_mes",
     {
       title: "Lançar fixo do mês",
-      description: "Lança a ocorrência deste mês de um fixo recorrente. Idempotente no mês.",
-      inputSchema: { fixo_id: z.string().describe("Id de listar_fixos.") },
+      description:
+        "Lança a ocorrência deste mês de um fixo recorrente. Idempotente no mês. Informe valor só se o faturado diferir do previsto.",
+      inputSchema: {
+        fixo_id: z.string().describe("Id de listar_fixos."),
+        valor: reais.optional().describe("Valor real faturado; padrão = previsto do cadastro."),
+      },
       annotations: { ...ESCRITA, idempotentHint: true },
     },
-    async ({ fixo_id }) => {
-      await registrarOcorrenciaFixo(fixo_id, ator.id);
-      return ok({ ok: true }, "Fixo lançado no mês (se ainda não estava).");
-    },
+    (a) =>
+      executar(async () =>
+        deResultado(
+          await operacoes.lancarFixoDoMes(
+            a.fixo_id,
+            ator.id,
+            a.valor ? positivo(a.valor) : undefined,
+          ),
+          "Fixo lançado no mês (se ainda não estava).",
+        ),
+      ),
   );
 
   server.registerTool(
@@ -797,11 +833,15 @@ export function criarServidorMcp(ator: Ator): McpServer {
       inputSchema: {
         pendente_id: z.string(),
         categoria_id: z.string().optional().describe("Obrigatória para despesas sem sugestão herdável."),
+        fixo_id: z
+          .string()
+          .optional()
+          .describe("Vincula a um fixo pendente do mês (listar_fixos / coincidenciasFixo)."),
       },
       annotations: ESCRITA,
     },
-    async ({ pendente_id, categoria_id }) => {
-      const r = await confirmStaging(pendente_id, categoria_id, ator.id);
+    async ({ pendente_id, categoria_id, fixo_id }) => {
+      const r = await confirmStaging(pendente_id, categoria_id, ator.id, fixo_id);
       return r.error ? falha(r.error) : ok({ ok: true }, "Confirmado.");
     },
   );
@@ -977,7 +1017,20 @@ export function criarServidorMcp(ator: Ator): McpServer {
     {
       title: "Criar fixo recorrente",
       description: "Despesa que cai todo mês (assinatura, aluguel) — alimenta o piso fixo da previsão.",
-      inputSchema: { descricao: z.string().trim().min(1).max(120), categoria_id: z.string(), conta_id: z.string(), valor: reais },
+      inputSchema: {
+        descricao: z.string().trim().min(1).max(120),
+        categoria_id: z.string(),
+        conta_id: z.string(),
+        valor: reais,
+        tipo_valor: z.enum(["exato", "estimado"]).optional(),
+        dia_previsto: z.number().int().min(1).max(31).optional(),
+        observacao: z.string().max(200).optional(),
+        inicio: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+          .optional()
+          .describe("Mês de início YYYY-MM. Antes disso o fixo não entra na previsão."),
+      },
       annotations: ESCRITA,
     },
     (a) =>
@@ -988,10 +1041,67 @@ export function criarServidorMcp(ator: Ator): McpServer {
             categoriaId: a.categoria_id,
             contaId: a.conta_id,
             valor: positivo(a.valor),
+            tipoValor: a.tipo_valor,
+            diaPrevisto: a.dia_previsto,
+            observacao: a.observacao,
+            inicio: a.inicio,
           }),
           "Fixo criado.",
         ),
       ),
+  );
+
+  server.registerTool(
+    "editar_fixo",
+    {
+      title: "Editar fixo recorrente",
+      description: "Atualiza cadastro de um fixo. Não altera lançamentos já gravados no ledger.",
+      inputSchema: {
+        id: z.string(),
+        descricao: z.string().trim().min(1).max(120),
+        categoria_id: z.string(),
+        conta_id: z.string(),
+        valor: reais,
+        tipo_valor: z.enum(["exato", "estimado"]).optional(),
+        dia_previsto: z.number().int().min(1).max(31).optional(),
+        observacao: z.string().max(200).optional(),
+        inicio: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+          .optional(),
+      },
+      annotations: ESCRITA,
+    },
+    (a) =>
+      executar(async () =>
+        deResultado(
+          await operacoes.editarFixo(a.id, {
+            descricao: a.descricao,
+            categoriaId: a.categoria_id,
+            contaId: a.conta_id,
+            valor: positivo(a.valor),
+            tipoValor: a.tipo_valor,
+            diaPrevisto: a.dia_previsto,
+            observacao: a.observacao,
+            inicio: a.inicio,
+          }),
+          "Fixo atualizado.",
+        ),
+      ),
+  );
+
+  server.registerTool(
+    "arquivar_fixo",
+    {
+      title: "Arquivar/restaurar fixo",
+      description: "Arquiva (some da previsão, histórico fica) ou restaura um fixo. Sem deleção física.",
+      inputSchema: { id: z.string(), arquivar: z.boolean().default(true) },
+      annotations: { ...ESCRITA, idempotentHint: true },
+    },
+    async ({ id, arquivar }) => {
+      const r = await operacoes.arquivarFixo(id, arquivar);
+      return "error" in r ? falha(r.error) : ok({ ok: true });
+    },
   );
 
   // ── Pessoas (admin) ─────────────────────────────────────────────────────

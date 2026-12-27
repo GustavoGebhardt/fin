@@ -4,6 +4,7 @@ import {
   sum,
   allocate,
   formatBRL,
+  formatReaisInput,
   parseReais,
   InvalidAmountError,
   ZERO,
@@ -80,6 +81,14 @@ describe("parseReais", () => {
     for (const bad of ["", "abc", "1,234,56", "12,345", "R$"]) {
       expect(() => parseReais(bad)).toThrow(InvalidAmountError);
     }
+  });
+});
+
+describe("formatReaisInput", () => {
+  it("formata centavos para input em reais, sem símbolo", () => {
+    expect(formatReaisInput(11841n)).toBe("118,41");
+    expect(formatReaisInput(5n)).toBe("0,05");
+    expect(parseReais(formatReaisInput(12990n))).toBe(12990n);
   });
 });
 

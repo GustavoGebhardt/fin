@@ -20,7 +20,7 @@ Code, tables and screens use the Portuguese domain terms below.
 | **Contraparte** | A person with a two-way balance (they owe us or we owe them). |
 | **Rateio / pass-through** | A split expense / an expense fully reimbursed (real spending = 0). |
 | **Baixa** | Writing off an a-receber as a loss. Manual only. |
-| **Fixo** | A recurring monthly expense. It feeds the month's committed floor. |
+| **Fixo** | A recurring monthly expense. It feeds the month's committed floor. The registered amount is the forecast; posting may use the billed amount. Optional start month, due day and note. Archive instead of delete. |
 | **Eixos** | Each leaf category has two axes: *necessidade/supérfluo* (need/want) and *fixo/variável* (fixed/variable). |
 | **Projeto (tag)** | A dimension that crosses categories, e.g. a wedding or a trip. |
 | **Titular** | Holder of a real account. Accounts without holders belong to everyone. |
@@ -77,6 +77,8 @@ Code, tables and screens use the Portuguese domain terms below.
   ones already billed are in R3.
 - **R5 — Livre de verdade.** Checking balances − R3 − R4.
 - **R6 — Month floor.** Recurring expenses not yet posted this month + this month's installments.
+  Fixos with `starts_at` after the queried month stay out of the pending floor. The pending amount
+  uses the registered forecast; the ledger records the billed amount when it differs.
   "Livre para o variável" = livre − committed.
 - **R7 — Two views.** Cash uses the full value; behavior uses the value minus reimbursements received.
 - **R8 — IOF.** Folded into the purchase and kept separately only for reporting.

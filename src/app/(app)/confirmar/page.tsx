@@ -16,7 +16,7 @@ import { ContaSelo } from "@/components/conta-selo";
 import { Money } from "@/components/money";
 import { verifySession } from "@/lib/dal";
 import { listLeafCategories, listSpendableAccounts } from "@/server/catalog";
-import { listPendingStaging } from "@/server/staging";
+import { listPendingStagingComFixos } from "@/server/staging";
 import { confirmarLancamento, descartarLancamento } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function ConfirmarPage() {
   const chaveLogo = chaveLogoDev();
   await verifySession();
   const [pendentes, categorias, contas] = await Promise.all([
-    listPendingStaging(),
+    listPendingStagingComFixos(),
     listLeafCategories(),
     listSpendableAccounts(),
   ]);
@@ -76,6 +76,10 @@ export default async function ConfirmarPage() {
             const needsCategory =
               (s.source !== "nubank-fatura" && s.amount < 0n && !isPagamentoFaturaConta) ||
               (s.source === "nubank-fatura" && s.tipo === "compra");
+            const pendenteFixo = s.coincidenciasFixo.find((c) => !c.lancadoNoMes);
+            const duplicataFixo = s.coincidenciasFixo.find((c) => c.lancadoNoMes);
+            const podeVincular =
+              needsCategory && s.coincidenciasFixo.some((c) => !c.lancadoNoMes);
 
             return (
               <li key={s.id} className="bg-card ring-foreground/8 flex flex-col gap-3 rounded-2xl p-4 ring-1">
@@ -105,6 +109,18 @@ export default async function ConfirmarPage() {
                       )}
                       {isFaturaPagamento && <Badge variant="secondary">já vem pelo extrato</Badge>}
                     </p>
+                    {pendenteFixo && (
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        Coincide com o fixo pendente <span className="text-foreground">{pendenteFixo.descricao}</span>
+                        {pendenteFixo.proximidade === "proximo" ? " (valor próximo)" : ""}. Vincule para
+                        marcar o fixo como lançado neste mês.
+                      </p>
+                    )}
+                    {duplicataFixo && (
+                      <p className="text-commitment mt-1 text-xs">
+                        Possível duplicidade: o fixo {duplicataFixo.descricao} já foi lançado neste mês.
+                      </p>
+                    )}
                   </div>
                   <Money
                     value={s.amount}
@@ -121,17 +137,36 @@ export default async function ConfirmarPage() {
                         /* Pré-seleciona a sugestão da IA local; a decisão é sua (I7). */
                         <NativeSelect
                           name="categoriaId"
-                          required
+                          required={!pendenteFixo}
                           aria-label="Categoria"
                           className="sm:w-56"
                           defaultValue={s.suggestedCategoryId ?? ""}
                         >
-                          <option value="">Escolha a categoria</option>
+                          <option value="">
+                            {pendenteFixo ? "Categoria do fixo, se vincular" : "Escolha a categoria"}
+                          </option>
                           {categorias.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.name}
                             </option>
                           ))}
+                        </NativeSelect>
+                      )}
+                      {podeVincular && (
+                        <NativeSelect
+                          name="fixoId"
+                          aria-label="Vincular a um fixo"
+                          className="sm:w-56"
+                          defaultValue={pendenteFixo?.fixoId ?? ""}
+                        >
+                          <option value="">Não vincular a fixo</option>
+                          {s.coincidenciasFixo
+                            .filter((c) => !c.lancadoNoMes)
+                            .map((c) => (
+                              <option key={c.fixoId} value={c.fixoId}>
+                                Vincular: {c.descricao}
+                              </option>
+                            ))}
                         </NativeSelect>
                       )}
                       <Button>Confirmar</Button>

@@ -121,6 +121,15 @@ export function parseReais(input: string): Cents {
   return negative ? -total : total;
 }
 
+/** Centavos → texto de input em reais (`1234,56`), sem símbolo — borda de formulário. */
+export function formatReaisInput(value: Cents): string {
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  const reais = abs / 100n;
+  const cs = abs % 100n;
+  return `${negative ? "-" : ""}${reais},${cs.toString().padStart(2, "0")}`;
+}
+
 /** Formata centavos como BRL para exibição (apenas borda de saída). */
 export function formatBRL(value: Cents): string {
   const negative = value < 0n;
