@@ -98,8 +98,8 @@ export default async function PrevisaoPage() {
         </p>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-12">
-        <section className="flex flex-col gap-3 xl:col-span-7">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-12">
+        <section className="flex min-w-0 flex-col gap-3 xl:col-span-7">
           <h2 className="text-lg font-semibold">Fixos do mês</h2>
           <FixosList
             fixos={recs.map(serializar)}
@@ -109,7 +109,7 @@ export default async function PrevisaoPage() {
           />
         </section>
 
-        <section className="bg-card ring-foreground/8 flex flex-col gap-4 rounded-2xl p-5 ring-1 xl:col-span-5 xl:self-start">
+        <section className="bg-card ring-foreground/8 flex min-w-0 flex-col gap-4 rounded-2xl p-5 ring-1 xl:col-span-5 xl:self-start">
           <h2 className="text-lg font-semibold">Novo fixo</h2>
           <FixoForm categorias={categorias} contas={contas} />
         </section>
