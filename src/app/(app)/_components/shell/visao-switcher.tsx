@@ -1,12 +1,13 @@
 "use client";
 /**
  * Seletor de visão: recorta os números pelos titulares escolhidos.
- * "Todos" = sem recorte. Tocar num titular quando está em "Todos" isola ele;
- * tocar em outros soma à seleção.
+ * "Todos" = sem recorte. Tocar em Todos, Gustavo ou Amanda troca direto
+ * para aquela visão.
  */
 import { useOptimistic, useTransition } from "react";
 
 import { cn, getInitials } from "@/lib/utils";
+import { visaoAposClique } from "@/lib/visao-selecao";
 
 import { definirVisao } from "../../actions";
 
@@ -26,20 +27,12 @@ export function VisaoSwitcher({
 
   if (usuarios.length < 2) return null;
 
-  function aplicar(ids: string[]) {
-    const novoTodos = ids.length === 0 || ids.length === usuarios.length;
+  function aplicar(clique: "todos" | string) {
+    const proxima = visaoAposClique(usuarios, clique);
     startTransition(async () => {
-      setEstado({ selecionados: novoTodos ? usuarios.map((u) => u.id) : ids, todos: novoTodos });
-      await definirVisao(novoTodos ? [] : ids);
+      setEstado({ selecionados: proxima.selecionados, todos: proxima.todos });
+      await definirVisao(proxima.cookieIds);
     });
-  }
-
-  function alternar(id: string) {
-    if (estado.todos) return aplicar([id]);
-    const atual = new Set(estado.selecionados);
-    if (atual.has(id)) atual.delete(id);
-    else atual.add(id);
-    aplicar([...atual]);
   }
 
   return (
@@ -47,7 +40,7 @@ export function VisaoSwitcher({
       <button
         type="button"
         aria-pressed={estado.todos}
-        onClick={() => aplicar([])}
+        onClick={() => aplicar("todos")}
         className={cn(
           "h-full rounded-[5px] px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
           estado.todos ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -63,7 +56,7 @@ export function VisaoSwitcher({
             type="button"
             aria-pressed={ativo}
             title={u.name}
-            onClick={() => alternar(u.id)}
+            onClick={() => aplicar(u.id)}
             className={cn(
               "flex h-full items-center gap-1.5 rounded-[5px] px-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2.5",
               ativo ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",

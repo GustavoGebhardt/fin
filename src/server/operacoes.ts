@@ -9,7 +9,7 @@
  * agente pode errar. Erros de regra voltam como `{ error }`; falhas reais propagam.
  */
 import "server-only";
-import { hoje } from "@/domain/dates";
+import { hoje, mesInicioValido } from "@/domain/dates";
 import {
   montarDespesa,
   montarReembolso,
@@ -24,7 +24,15 @@ import {
   ensureIofAccount,
   toSlug,
 } from "./catalog";
-import { createRecurringExpense } from "./recurring";
+import {
+  createRecurringExpense,
+  getRecurringExpense,
+  registrarOcorrenciaFixo,
+  setRecurringActive,
+  updateRecurringExpense,
+  type RecurringInput,
+} from "./recurring";
+import type { AmountKind } from "@/domain/recurring";
 import { recordEntry } from "./entries";
 import { createInstallmentPlan, ParcelamentoInvalidoError } from "./installments";
 import { ensureReceivableAccount } from "./receivables";
@@ -315,23 +323,81 @@ export async function proporLancamento(input: {
   return { ok: true, id: novo.id, duplicado: false };
 }
 
-/** Fixo recorrente (R6): assinatura/conta que cai todo mês. */
-export async function criarFixo(input: {
+type FixoCampos = {
   descricao: string;
   categoriaId: string;
   contaId: string;
   valor: Cents;
-}): Promise<Resultado<object>> {
-  if (input.valor <= 0n) return { error: "O valor deve ser positivo" };
-  if (!(await contaAtivaDoTipo(input.contaId, ["corrente", "cartao"]))) return { error: "Conta inválida" };
-  if (!(await categoriaFolhaAtiva(input.categoriaId))) return { error: "Categoria inválida" };
-  await createRecurringExpense({
+  tipoValor?: AmountKind;
+  diaPrevisto?: number | null;
+  observacao?: string | null;
+  inicio?: string | null;
+};
+
+function validarCamposFixo(input: FixoCampos): string | null {
+  if (input.valor <= 0n) return "O valor deve ser positivo";
+  if (input.tipoValor && input.tipoValor !== "exato" && input.tipoValor !== "estimado") {
+    return "Tipo de valor inválido";
+  }
+  if (input.diaPrevisto != null && (!Number.isInteger(input.diaPrevisto) || input.diaPrevisto < 1 || input.diaPrevisto > 31)) {
+    return "Dia previsto deve estar entre 1 e 31";
+  }
+  if (input.inicio && !mesInicioValido(input.inicio)) return "Mês de início inválido (use AAAA-MM)";
+  return null;
+}
+
+function paraRecurringInput(input: FixoCampos): RecurringInput {
+  return {
     description: input.descricao,
     categoryId: input.categoriaId,
     accountId: input.contaId,
     amount: input.valor,
-  });
+    amountKind: input.tipoValor ?? "exato",
+    dueDay: input.diaPrevisto ?? null,
+    note: input.observacao?.trim() ? input.observacao.trim() : null,
+    startsAt: input.inicio || null,
+  };
+}
+
+/** Fixo recorrente (R6): assinatura/conta que cai todo mês. */
+export async function criarFixo(input: FixoCampos): Promise<Resultado<{ id: string }>> {
+  const invalido = validarCamposFixo(input);
+  if (invalido) return { error: invalido };
+  if (!(await contaAtivaDoTipo(input.contaId, ["corrente", "cartao"]))) return { error: "Conta inválida" };
+  if (!(await categoriaFolhaAtiva(input.categoriaId))) return { error: "Categoria inválida" };
+  const id = await createRecurringExpense(paraRecurringInput(input));
+  return { ok: true, id };
+}
+
+/** Edita um fixo existente. Não mexe no histórico do ledger. */
+export async function editarFixo(id: string, input: FixoCampos): Promise<Resultado<object>> {
+  const atual = await getRecurringExpense(id);
+  if (!atual) return { error: "Fixo inexistente" };
+  const invalido = validarCamposFixo(input);
+  if (invalido) return { error: invalido };
+  if (!(await contaAtivaDoTipo(input.contaId, ["corrente", "cartao"]))) return { error: "Conta inválida" };
+  if (!(await categoriaFolhaAtiva(input.categoriaId))) return { error: "Categoria inválida" };
+  await updateRecurringExpense(id, paraRecurringInput(input));
   return { ok: true };
+}
+
+/** Arquiva ou restaura um fixo (`active`), sem apagar o vínculo no ledger. */
+export async function arquivarFixo(id: string, arquivar = true): Promise<Resultado<object>> {
+  const atual = await getRecurringExpense(id);
+  if (!atual) return { error: "Fixo inexistente" };
+  await setRecurringActive(id, !arquivar);
+  return { ok: true };
+}
+
+/** Lança o fixo do mês, opcionalmente com o valor real faturado. */
+export async function lancarFixoDoMes(
+  fixoId: string,
+  autor: string,
+  valorFaturado?: Cents,
+): Promise<Resultado<{ jaLancado: boolean; previsto: Cents; faturado: Cents; diferenca: Cents }>> {
+  const r = await registrarOcorrenciaFixo(fixoId, autor, valorFaturado);
+  if ("error" in r) return r;
+  return r;
 }
 
 /** Projeto/Tag: cria pelo nome (slug como id); idempotente. */

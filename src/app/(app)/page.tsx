@@ -18,9 +18,10 @@ import { faturasPorCartao } from "@/server/billing";
 import { listContasReais } from "@/server/catalog";
 import { listEntries, listLancamentosResumo } from "@/server/entries";
 import { totalParcelasFuturas } from "@/server/installments";
+import { recurringComStatusMes } from "@/server/recurring";
 import { countPendingStaging } from "@/server/staging";
 import { FUSO, hojeIso } from "@/domain/dates";
-import { ZERO, type Cents } from "@/domain/money";
+import { sum, ZERO, type Cents } from "@/domain/money";
 import { dividaDeCartao, livreDeVerdade, saldoContasCorrentes } from "@/domain/views";
 
 import { LancamentoAcoes } from "./_components/lancamento-acoes";
@@ -81,19 +82,22 @@ const hachura =
 
 export default async function InicioPage() {
   const { contas: visao } = await getVisao();
-  const [entries, parcelas, pendentes, lancamentos, contas, cartoes] = await Promise.all([
+  const [entries, parcelas, pendentes, lancamentos, contas, cartoes, fixos] = await Promise.all([
     listEntries(visao),
     totalParcelasFuturas(visao),
     countPendingStaging(),
     listLancamentosResumo(visao, 30),
     listContasReais({ contas: visao }),
     faturasPorCartao(visao),
+    recurringComStatusMes(undefined, visao),
   ]);
 
   const livre = livreDeVerdade(entries, parcelas);
   const correntes = saldoContasCorrentes(entries);
   const fatura = dividaDeCartao(entries);
   const negativo = livre < ZERO;
+  const fixosPendentes = fixos.filter((f) => f.vigenteNoMes && !f.lancado);
+  const valorFixosPendentes = sum(fixosPendentes.map((f) => f.amount));
 
   const hoje = hojeIso();
   const dataExtenso = new Date().toLocaleDateString("pt-BR", {
@@ -135,6 +139,21 @@ export default async function InicioPage() {
               ? "Os compromissos já passam do que há nas contas."
               : "O que sobra nas contas depois da fatura e das parcelas que já têm dono."}
           </p>
+          {fixosPendentes.length > 0 && (
+            <Link
+              href="/previsao"
+              className="text-muted-foreground hover:text-foreground mt-3 inline-flex max-w-md flex-col text-sm"
+            >
+              <span>
+                {fixosPendentes.length} fixo{fixosPendentes.length > 1 ? "s" : ""} ainda a lançar neste
+                mês · <Money value={valorFixosPendentes} className="text-foreground" />
+              </span>
+              <span className="text-xs">
+                O livre de verdade ainda não desconta estes fixos; em Mês, o livre para o variável já
+                desconta.
+              </span>
+            </Link>
+          )}
 
           {/* A prova: a régua e a conta. */}
           <div className="mt-9" aria-hidden>

@@ -59,7 +59,7 @@ an agent deletes its tokens and consent for that user, and the MCP endpoint refu
 
 **Write:** `lancar_despesa`, `registrar_renda`, `registrar_aporte`, `pagar_fatura`,
 `registrar_reembolso`, `lancar_fixo_do_mes`, `conciliar_conta`, `estornar_lancamento`,
-`baixar_a_receber`, `criar_fixo`, `criar_projeto`, `salvar_conta`, `arquivar_conta`,
+`baixar_a_receber`, `criar_fixo`, `editar_fixo`, `arquivar_fixo`, `criar_projeto`, `salvar_conta`, `arquivar_conta`,
 `salvar_categoria`, `arquivar_categoria`, `salvar_contraparte`.
 
 **Confirmation queue:** `importar_extrato`, `propor_lancamento`, `sugerir_categoria`,

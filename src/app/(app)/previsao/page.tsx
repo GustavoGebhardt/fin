@@ -2,43 +2,65 @@
  * Previsão do mês (S2): "R$ X já tem dono" (R6) + "R$ Y livre para o variável".
  * Piso fixo = fixos recorrentes ainda não lançados + parcelas do mês.
  */
-import { Check } from "lucide-react";
-
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { getVisao } from "@/lib/dal";
 import { listLeafCategories, listSpendableAccounts } from "@/server/catalog";
 import { listEntries } from "@/server/entries";
 import { totalParcelasFuturas, parcelasDoMes } from "@/server/installments";
-import { recurringComStatusMes } from "@/server/recurring";
+import { listRecurringExpenses, recurringComStatusMes } from "@/server/recurring";
 import { livreDeVerdade } from "@/domain/views";
 import { jaTemDono, livreParaOVariavel } from "@/domain/forecast";
 import { sum, ZERO } from "@/domain/money";
 import { FUSO } from "@/domain/dates";
-import { lancarFixoDoMes } from "./actions";
 import { FixoForm } from "./fixo-form";
+import { FixosList, type FixoLinha } from "./fixos-list";
 
 export const dynamic = "force-dynamic";
 
+function serializar(r: Awaited<ReturnType<typeof recurringComStatusMes>>[number]): FixoLinha {
+  return {
+    id: r.id,
+    description: r.description,
+    amount: r.amount.toString(),
+    amountKind: r.amountKind,
+    dueDay: r.dueDay,
+    note: r.note,
+    startsAt: r.startsAt,
+    active: r.active,
+    categoryId: r.categoryId,
+    categoryName: r.categoryName,
+    accountId: r.accountId,
+    accountName: r.accountName,
+    accountKind: r.accountKind,
+    titulares: r.titulares,
+    vigenteNoMes: r.vigenteNoMes,
+    lancado: r.lancado,
+    faturado: r.faturado != null ? r.faturado.toString() : null,
+    diferenca: r.diferenca != null ? r.diferenca.toString() : null,
+  };
+}
+
 export default async function PrevisaoPage() {
   const { contas: visao } = await getVisao();
-  const [entries, r4, recs, parcMes, categorias, contas] = await Promise.all([
+  const [entries, r4, recs, todos, parcMes, categorias, contas] = await Promise.all([
     listEntries(visao),
     totalParcelasFuturas(visao),
     recurringComStatusMes(undefined, visao),
+    listRecurringExpenses({ incluirArquivados: true }),
     parcelasDoMes(undefined, visao),
     listLeafCategories(),
     listSpendableAccounts(),
   ]);
 
   const livre = livreDeVerdade(entries, r4);
-  const fixosPendentes = sum(recs.filter((r) => !r.lancado).map((r) => r.amount));
+  const fixosPendentes = sum(recs.filter((r) => r.vigenteNoMes && !r.lancado).map((r) => r.amount));
   const previsao = { livre, fixosPendentes, parcelasDoMes: parcMes };
   const dono = jaTemDono(previsao);
   const variavel = livreParaOVariavel(previsao);
 
   const mes = new Date().toLocaleDateString("pt-BR", { month: "long", timeZone: FUSO });
+  const arquivados = todos.filter((r) => !r.active);
 
   return (
     <>
@@ -79,39 +101,12 @@ export default async function PrevisaoPage() {
       <div className="grid gap-6 xl:grid-cols-12">
         <section className="flex flex-col gap-3 xl:col-span-7">
           <h2 className="text-lg font-semibold">Fixos do mês</h2>
-          {recs.length === 0 ? (
-            <p className="text-muted-foreground border-border rounded-2xl border border-dashed p-6 text-sm">
-              Nenhum fixo cadastrado. Cadastre aluguel, academia, assinaturas — eles entram na previsão todo mês.
-            </p>
-          ) : (
-            <ul className="bg-card ring-foreground/8 divide-y overflow-hidden rounded-2xl ring-1">
-              {recs.map((r) => (
-                <li key={r.id} className="flex items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className={`truncate text-sm font-medium ${r.lancado ? "text-muted-foreground" : ""}`}>
-                      {r.description}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {r.lancado ? "Lançado neste mês" : "Ainda não lançado"}
-                    </p>
-                  </div>
-                  <Money value={r.amount} className="text-sm font-medium" />
-                  {r.lancado ? (
-                    <span className="bg-accent text-accent-foreground flex size-8 items-center justify-center rounded-full" aria-label="Lançado">
-                      <Check className="size-4" />
-                    </span>
-                  ) : (
-                    <form action={lancarFixoDoMes}>
-                      <input type="hidden" name="recurringId" value={r.id} />
-                      <Button size="sm" variant="outline">
-                        Lançar
-                      </Button>
-                    </form>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <FixosList
+            fixos={recs.map(serializar)}
+            arquivados={arquivados.map(serializar)}
+            categorias={categorias}
+            contas={contas}
+          />
         </section>
 
         <section className="bg-card ring-foreground/8 flex flex-col gap-4 rounded-2xl p-5 ring-1 xl:col-span-5 xl:self-start">
